@@ -27,3 +27,12 @@ Ran Ruff, TypeScript and Vite build, pytest (42 passed), local Playwright (4 pas
 ## WhatsApp test setup
 
 Added a verification-only stage to api/service.py and backend/app/main.py, typed Meta payload validation in backend/app/whatsapp.py, a warm-instance replay check and text-only local answers. Updated tests, README and webhook documentation. Generated a verification token outside Git and set it as a sensitive Vercel production variable. Ruff and pytest passed (43 cases). Meta app setup, test sender, recipient verification and explicit activation of replies remain pending. No messages were sent.
+
+## Documentation, Mermaid architecture & security/architecture audit · 17 December 2026
+
+Updated README.md, rewrote docs/ARCHITECTURE.md with GitHub-native Mermaid charts, and added four live workspace screenshots under docs/images/ captured from https://nyayasetu-ai-one.vercel.app (Draft, Salary Demand preview, Review, and Ask consumer guidance). Replaced stale repository metadata in README.md with Saransh-aggarwal/NAYA-SETU-AI and aligned environment variable docs with backend/app/core/config.py.
+
+Read-only inspections executed: git status, git log, Ruff lint check (`ruff check backend tests api`), curl header/endpoint checks on the live Vercel deployment (`/`, `/api/v1/health`, `/api/v1/provider`), and headless browser walkthroughs across Draft, Review, Ask, and `/docs`. Live `/api/v1/health` returned `{"status":"ok"}`, `/api/v1/provider` returned `{"provider":"Gemini","hosted":true}`, `/favicon.ico` returned 404, and `HEAD /api/v1/health` returned 405.
+
+Completed a full security, architectural, bug, and redundant-code audit across backend, frontend, and deployment configuration without modifying source code (awaiting user approval per AGENTS.md). Next recommended step: review the audit findings, approve which security/architectural improvements or dead-code cleanups to tackle file-by-file, and commit the documentation updates when ready.
+

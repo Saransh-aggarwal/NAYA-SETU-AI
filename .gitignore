@@ -1,6 +1,5 @@
 # Environment variables and secrets
-.env
-.env.*
+.env*
 !.env.example
 
 # Python
@@ -23,14 +22,14 @@ build/
 *.sqlite3
 *.db-wal
 *.db-shm
+*.sqlite-journal
+*.db-journal
 
 # Vector database
 knowledge_base/chroma_db/
 
-# Private documents
-storage/uploads/*
-storage/generated/*
-storage/corrected/*
+# Private documents & local runtime storage
+storage/
 
 # Logs
 *.log
@@ -39,18 +38,10 @@ storage/corrected/*
 *.pem
 *.key
 
-# Operating system files
+# Operating system & local artifacts
 .DS_Store
 Thumbs.db
 frontend/test-results/
-
-# Deployment state and local-only data
 .vercel/
-storage/
 knowledge_base/raw/
 screenshots/
-*.sqlite-journal
-*.db-journal
-.vercel
-.env*
-!.env.example

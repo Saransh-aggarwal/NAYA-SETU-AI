@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     )
     hosted: bool = False
     receipt_secret: SecretStr | None = None
+    receipt_ttl_seconds: int = Field(1800, ge=60, le=86400)
+    upstash_redis_rest_url: str = ""
+    upstash_redis_rest_token: SecretStr | None = None
+    trust_proxy_headers: bool = False
+    log_level: str = "INFO"
     app_name: str = "NyayaSetu AI"
     app_env: Literal["development", "testing", "production"] = "development"
     app_host: str = "127.0.0.1"
@@ -34,3 +39,9 @@ class Settings(BaseSettings):
     meta_app_secret: SecretStr | None = None
     graph_version: str = ""
     enable_whatsapp: bool = False
+
+    def resolved_database_url(self) -> str:
+        """Keep default SQLite path aligned with cfg.storage regardless of cwd."""
+        if self.database_url == "sqlite:///./storage/database/nyayasetu.db":
+            return f"sqlite:///{(self.storage / 'database' / 'nyayasetu.db').as_posix()}"
+        return self.database_url

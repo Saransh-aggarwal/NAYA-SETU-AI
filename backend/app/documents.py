@@ -33,12 +33,34 @@ def extract(name: str, data: bytes) -> str:
                 text = "\n".join(page.get_text() for page in pdf)
         elif ext == ".docx" and data.startswith(b"PK"):
             with ZipFile(BytesIO(data)) as z:
+                infos = z.infolist()
                 if (
-                    len(z.infolist()) > 500
-                    or sum(i.file_size for i in z.infolist()) > 20000000
+                    len(infos) > 500
+                    or sum(i.file_size for i in infos) > 20_000_000
                     or any("vbaproject" in n.lower() for n in z.namelist())
                 ):
                     raise ValueError
+                # Do not trust ZIP directory headers alone; bound actual decompressed bytes.
+                total_read = 0
+                for info in infos:
+                    with z.open(info, "r") as member:
+                        chunks = []
+                        is_rels = info.filename.lower().endswith(".rels")
+                        while True:
+                            chunk = member.read(65536)
+                            if not chunk:
+                                break
+                            total_read += len(chunk)
+                            if total_read > 20_000_000:
+                                raise ValueError
+                            if is_rels:
+                                chunks.append(chunk)
+                        if is_rels and re.search(
+                            rb'targetmode\s*=\s*["\']external["\']',
+                            b"".join(chunks),
+                            re.IGNORECASE,
+                        ):
+                            raise ValueError
             doc = Document(BytesIO(data))
             text = "\n".join(
                 [p.text for p in doc.paragraphs]
@@ -57,7 +79,32 @@ def extract(name: str, data: bytes) -> str:
         ) from None
 
 
-def review(text: str):
+_TYPE_CHECKS = {
+    "legal_notice": ("subject", "Notice should clearly state a Subject line."),
+    "consumer_complaint": (
+        "verification",
+        "Consumer Complaint drafts should include a Verification section.",
+    ),
+    "salary_notice": (
+        "amount",
+        "Salary Demand Notice should specify the unpaid amount.",
+    ),
+    "police_complaint": (
+        "police station",
+        "Police Complaint should identify the police station or Officer in Charge.",
+    ),
+    "rti_application": (
+        "information",
+        "RTI Application should specify the information or records requested.",
+    ),
+    "affidavit": (
+        "verification",
+        "Affidavit drafts should include a Verification section.",
+    ),
+}
+
+
+def review(text: str, type_id: str | None = None):
     issues = []
     if not re.search(r"\b\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\b", text):
         issues.append("Check the date. No numeric date found.")
@@ -65,6 +112,10 @@ def review(text: str):
         issues.append("Review unfilled placeholders.")
     if not re.search("sign", text, re.IGNORECASE):
         issues.append("Check whether signatures are needed.")
+    if type_id in _TYPE_CHECKS:
+        cue, message = _TYPE_CHECKS[type_id]
+        if cue not in text.lower():
+            issues.append(message)
     suggestion = re.sub(r"\b([a-zA-Z]+) +\1\b", r"\1", re.sub(" {2,}", " ", text))
     return {
         "text": text,
@@ -163,6 +214,24 @@ def footer(canvas, doc):
     canvas.restoreState()
 
 
+def _unicode_font_name() -> str | None:
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    if "NyayaUnicode" in pdfmetrics.getRegisteredFontNames():
+        return "NyayaUnicode"
+    candidates = [
+        Path("/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"),
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+        Path("/usr/share/fonts/truetype/freefont/FreeSerif.ttf"),
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            pdfmetrics.registerFont(TTFont("NyayaUnicode", str(candidate)))
+            return "NyayaUnicode"
+    return None
+
+
 def render(text: str, fmt: str) -> bytes:
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", text):
         raise HTTPException(422, "Unsupported control characters.")
@@ -171,22 +240,28 @@ def render(text: str, fmt: str) -> bytes:
         word_document(text, stream)
     else:
         text = text.replace("₹", "INR ")
+        font_body = "Times-Roman"
+        font_bold = "Times-Bold"
         try:
             text.encode("cp1252")
         except UnicodeError:
-            raise HTTPException(
-                422,
-                "Use DOCX for scripts outside the PDF font. Rupees are printed as INR.",
-            ) from None
+            unicode_font = _unicode_font_name()
+            if not unicode_font:
+                raise HTTPException(
+                    422,
+                    "Use DOCX for scripts outside the PDF font. Rupees are printed as INR.",
+                ) from None
+            font_body = unicode_font
+            font_bold = unicode_font
         base = ParagraphStyle(
-            "body", fontName="Times-Roman", fontSize=12, leading=17, spaceAfter=6
+            "body", fontName=font_body, fontSize=12, leading=17, spaceAfter=6
         )
         styles = {
             "body": base,
             "title": ParagraphStyle(
                 "title",
                 parent=base,
-                fontName="Times-Bold",
+                fontName=font_bold,
                 fontSize=17,
                 leading=22,
                 alignment=1,
@@ -196,7 +271,7 @@ def render(text: str, fmt: str) -> bytes:
             "heading": ParagraphStyle(
                 "heading",
                 parent=base,
-                fontName="Times-Bold",
+                fontName=font_bold,
                 spaceBefore=7,
                 keepWithNext=True,
             ),

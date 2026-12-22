@@ -19,10 +19,8 @@ URLS = {
     "la2": "https://www.indiacode.nic.in/bitstream/123456789/19731/1/book_for_upload.pdf#page=13",
     "bn": "https://bprd.mha.gov.in/uploads/pdf/SOP_on_Zero_FIR%20%26%20eFIR%20-%20NCL%202023.pdf#page=10",
     "ni": "https://www.indiacode.nic.in/bitstream/123456789/15327/1/negotiable_instruments_act%2C_1881.pdf#page=28",
+    "police": "https://www.indiacode.nic.in/bitstream/123456789/20340/1/bnss%2C_2023.pdf#page=67",
 }
-URLS["police"] = (
-    "https://www.indiacode.nic.in/bitstream/123456789/20340/1/bnss%2C_2023.pdf#page=67"
-)
 
 
 @dataclass(frozen=True)
@@ -42,7 +40,7 @@ def cite(key, title, text):
 
 ISSUES = {
     "consumer": Issue(
-        r"consumer (complaint|forum|court|protection|commission|dispute|rights)|defective|faulty (phone|product)|seller|refund|e.commerce|consumer helpline",
+        r"consumer (complaint|forum|court|protection|commission|dispute|rights)|defective|faulty (phone|product)|seller|refund|e[- ]?commerce|consumer helpline",
         "Defective goods and consumer remedies",
         "If a product bought for personal use was defective, you can ask for repair, replacement or a refund. The key issue is whether the evidence establishes a defect. A change of mind alone is different.",
         (
@@ -215,6 +213,72 @@ def match_issue(question):
         if re.search(r"\b(?:" + item.pattern + r")\b", text)
     ]
     return matches
+
+
+_TOPIC_KEYS = list(ISSUES.keys())
+_TOPIC_HINTS = {
+    "consumer": "online store broken damaged mobile phone laptop electronics defective return refund marketplace warranty seller buyer",
+    "wages": "boss company employer income salary wages pay unpaid delayed tankhwa vetan paycheck payroll final settlement dues",
+    "rti": "right to information rti public authority cpio pio government records application appeal delay central state fee",
+    "police": "cops thana police station fir zero fir cognizable offence complaint report refused register crime harassment threat",
+    "cheque": "cheque check bounce bounced dishonoured dishonored bank return memo negotiable instruments debt demand notice",
+    "affidavit": "affidavit sworn declaration oath notary attest attestation stamp paper verification deponent",
+    "aid": "free lawyer advocate vakil legal aid nalsa 15100 dlsa indigent women children custody eligibility",
+}
+_TOPIC_DOCS = [
+    f"{k} | {ISSUES[k].title} | {_TOPIC_HINTS[k]} | "
+    + " ".join(a["title"] + " " + a["text"] for a in ISSUES[k].authorities)
+    for k in _TOPIC_KEYS
+]
+
+
+def _topic_indexes():
+    from .services.hybrid import BM25Index, SemanticFallbackIndex
+
+    return BM25Index(_TOPIC_DOCS), SemanticFallbackIndex(_TOPIC_DOCS)
+
+
+_BM25_TOPICS, _SEM_TOPICS = _topic_indexes()
+
+
+def match_issue_hybrid(question: str) -> tuple[list[str], str]:
+    """Tiered router: exact regex first, then BM25 + semantic synonym RRF voting."""
+    exact = match_issue(question)
+    if exact:
+        return exact, "high"
+    # Avoid routing vague standalone notice requests or unknown domains.
+    if re.search(
+        r"\b(legal notice|send a notice|demand notice|rent|eviction|divorce|custody|property tax|astronomy|weather|recipe)\b",
+        question,
+        re.IGNORECASE,
+    ):
+        return [], "low"
+    from .services.hybrid import rrf_fuse
+
+    bm25_hits = _BM25_TOPICS.rank(question, top_k=3)
+    sem_hits = _SEM_TOPICS.rank(question, top_k=3)
+    if not bm25_hits and not sem_hits:
+        return [], "low"
+    sem_top = sem_hits[0][1] if sem_hits else 0.0
+    bm25_top = bm25_hits[0][1] if bm25_hits else 0.0
+    # Strict threshold to preserve high abstention accuracy on out-of-scope queries.
+    if sem_top < 0.22 and bm25_top < 2.5:
+        return [], "low"
+    fused = rrf_fuse(
+        [
+            [i for i, _ in bm25_hits],
+            [i for i, _ in sem_hits],
+        ]
+    )
+    if not fused:
+        return [], "low"
+    best_idx, best_score = fused[0]
+    # Ensure semantic hit clearly supports the top candidate.
+    if len(fused) > 1 and fused[1][1] >= best_score * 0.96 and sem_top < 0.35:
+        return [_TOPIC_KEYS[i] for i, _ in fused[:2]], "medium"
+    if sem_top >= 0.22 or bm25_top >= 2.5:
+        return [_TOPIC_KEYS[best_idx]], "medium" if sem_top < 0.35 else "high"
+    return [], "low"
 
 
 def brief(issue, application="", followup=""):

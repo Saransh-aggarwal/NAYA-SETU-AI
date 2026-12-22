@@ -1,6 +1,12 @@
-"""Choose one endpoint and its matching credential, with no cross-provider retries."""
+"""Choose one endpoint and its matching credential, with pooled clients and no cross-provider retries."""
+
+import hashlib
+from threading import Lock
 
 from .core.config import Settings
+
+_CLIENT_CACHE: dict[tuple[int, str, str, str], object] = {}
+_CACHE_LOCK = Lock()
 
 
 def provider(cfg: Settings) -> str | None:
@@ -22,7 +28,7 @@ def provider(cfg: Settings) -> str | None:
 
 
 def client_for(cfg: Settings):
-    from openai import OpenAI
+    import openai
 
     name = provider(cfg)
     if name == "Gemini":
@@ -33,6 +39,19 @@ def client_for(cfg: Settings):
         url = "https://api.openai.com/v1/"
     else:
         raise ValueError("AI provider unavailable")
-    return OpenAI(
-        api_key=key.get_secret_value(), base_url=url, timeout=20, max_retries=0
+    secret = key.get_secret_value()
+    cache_key = (
+        id(openai.OpenAI),
+        name,
+        url,
+        hashlib.sha256(secret.encode()).hexdigest(),
     )
+    with _CACHE_LOCK:
+        cached = _CLIENT_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+        client = openai.OpenAI(api_key=secret, base_url=url, timeout=20, max_retries=0)
+        if len(_CLIENT_CACHE) > 8:
+            _CLIENT_CACHE.clear()
+        _CLIENT_CACHE[cache_key] = client
+        return client

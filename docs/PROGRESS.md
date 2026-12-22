@@ -36,3 +36,15 @@ Read-only inspections executed: git status, git log, Ruff lint check (`ruff chec
 
 Completed a full security, architectural, bug, and redundant-code audit across backend, frontend, and deployment configuration without modifying source code (awaiting user approval per AGENTS.md). Next recommended step: review the audit findings, approve which security/architectural improvements or dead-code cleanups to tackle file-by-file, and commit the documentation updates when ready.
 
+## Full RAG, Context, Voting, Security & Modular Architecture Upgrade · 20 December 2026
+
+Implemented the full researched improvement roadmap and fixed all discovered bugs:
+- **Backend adapters & modular routers:** Added `core/logging.py`, `services/ratelimit.py` (`MemoryRateLimiter` LRU + optional `UpstashRedisRateLimiter`), `services/storage.py` (`LocalSQLiteStorage` with WAL/`busy_timeout` + `HostedStatelessStorage` with versioned expiring HMAC-SHA256 receipts), and split routes into `backend/app/api/routes/{system,documents,analysis,chat,whatsapp}.py`.
+- **Hybrid RAG, Context & Guardrails:** Added `services/context.py` (`CaseState` multi-turn fact memory with topic-switch reset + `rewrite_query()`), `services/hybrid.py` (Okapi BM25 + TF-IDF/synonym/char-3gram semantic index + RRF voting), hybrid routing with multi-intent `candidates` in `legal.py`/`retrieval.py`, source-scoped `assess()` verifier, and `POST /feedback` voting with hashed queries.
+- **Document & Security hardening:** Stream-verified DOCX decompression + case-insensitive `TargetMode="External"` `.rels` rejection, type-specific `review()` checks, Unicode TTF PDF font fallback, pooled OpenAI SDK clients, `HEAD /health`, `hub.challenge` regex validation, security headers (`CSP`, `Permissions-Policy`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`) in both FastAPI middleware and `vercel.json`, and disabled hosted `/docs` in production.
+- **Golden RAG Evaluation Suite:** Added `backend/app/evals/{golden_dataset.json,run_eval.py}` (34 cases). Latest score: 1.00 across `topic_accuracy` (20/20), `paraphrase_accuracy` (6/6), `passage_recall_at_3` (3/3), `passage_mrr` (1.0), `abstention_accuracy` (7/7), and `multiturn_accuracy` (3/3).
+- **Frontend modularization & fixes:** Split `main.tsx` into `types.ts`, `api.ts`, `components/Reference.tsx`, `features/{DraftTab,ReviewTab,AskTab}.tsx`. Added active Case Context pill bar, disambiguation buttons, Ask→Draft handoff, feedback voting buttons, inline SVG favicon, safe `sessionStorage` JSON parsing, stable React keys, and independent Review tab state.
+- **Config & Dependency hygiene:** Aligned `pymupdf==1.28.2` across `requirements.txt` and `requirements-runtime.txt`, updated `.env.example`, `.dockerignore`, `.gitignore`, and moved build-only tools to `devDependencies` in `frontend/package.json`.
+- **Verification:** Ruff clean (`backend tests api`), Pytest `52 passed, 1 skipped`, Golden RAG Eval `1.00` across all metrics, Vite production build clean, Playwright E2E `5 passed`.
+
+

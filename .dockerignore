@@ -2,7 +2,9 @@
 !backend/**/*.py
 !backend/app/prompts/answer.txt
 !backend/app/templates.json
-!frontend/src/main.tsx
+!backend/app/evals/*.json
+!frontend/src/**/*.ts
+!frontend/src/**/*.tsx
 !frontend/src/style.css
 !frontend/package*.json
 !frontend/index.html
@@ -12,4 +14,3 @@
 !knowledge_base/processed/nalsa.json
 !requirements-runtime.txt
 !backend/app/templates/*.txt
-!frontend/src/Salary.tsx

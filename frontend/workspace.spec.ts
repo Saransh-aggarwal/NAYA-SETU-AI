@@ -95,3 +95,27 @@ test("consumer question gives specific official provisions without AI", async ({
   await expect(page.getByText("What to clarify")).toBeVisible();
   await expect(page.getByText("Practical next steps")).toBeVisible();
 });
+
+test("review type switch preserves draft state, voting works, and no favicon 404", async ({
+  page,
+}) => {
+  const notFoundUrls: string[] = [];
+  page.on("response", (res) => {
+    if (res.status() === 404) notFoundUrls.push(res.url());
+  });
+  await page.goto(process.env.TEST_BASE_URL ?? "http://127.0.0.1:8765");
+  await page.getByLabel("Date", { exact: true }).fill("20-12-2026");
+  await page.getByRole("button", { name: "Review", exact: true }).click();
+  await page.locator("select").selectOption("affidavit");
+  await page.getByRole("button", { name: "Draft", exact: true }).click();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue("20-12-2026");
+
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.getByLabel("Your question").fill("My employer in Delhi withheld my salary");
+  await page.getByText("Ask a question →").click();
+  await expect(page.getByLabel("Active case context")).toContainText("Delhi");
+  await page.getByRole("button", { name: "Helpful" }).click();
+  await expect(page.getByRole("button", { name: "Helpful" })).toBeDisabled();
+  expect(notFoundUrls.filter((u) => u.includes("favicon"))).toEqual([]);
+});
+

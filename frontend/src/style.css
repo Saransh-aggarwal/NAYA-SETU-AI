@@ -111,7 +111,7 @@ button:hover {
 }
 button:disabled {
   opacity: 0.55;
-  cursor: wait;
+  cursor: not-allowed;
 }
 nav button {
   background: transparent;
@@ -196,9 +196,6 @@ progress {
   margin-top: 15px;
   font-weight: 700;
 }
-button:disabled {
-  cursor: not-allowed;
-}
 @media (min-width: 761px) {
   #preview .long {
     height: 550px;
@@ -244,4 +241,66 @@ button:disabled {
 }
 .hint {
   font-size: 14px;
+}
+.contextBar {
+  background: #edf4f0;
+  border: 1px solid #c6dad0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pillRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.pill {
+  background: #ffffff;
+  border: 1px solid #bdd1c7;
+  color: #125c54;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+.linkBtn {
+  background: transparent;
+  color: #12675b;
+  padding: 0;
+  font-size: 12.5px;
+  text-decoration: underline;
+  align-self: flex-start;
+}
+.linkBtn:hover {
+  background: transparent;
+  color: #084c42;
+}
+.voteRow {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #e3eae5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.voteBtn {
+  background: #f2f6f3;
+  color: #163c39;
+  border: 1px solid #cdd9d2;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  border-radius: 999px;
+}
+.voteBtn:hover:not(:disabled) {
+  background: #e1ede7;
+}
+.voteBtn.active {
+  background: #116456;
+  color: #ffffff;
+  border-color: #116456;
 }
